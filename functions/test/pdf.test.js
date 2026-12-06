@@ -4,7 +4,7 @@ import { PDFDocument } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { readFile } from 'node:fs/promises';
 import { validateFieldDefinitions, validateSubmission } from '../lib/fieldTypes.js';
-import { fillPdf, inspectPdf } from '../lib/pdf.js';
+import { embedTextFont, fillPdf, inspectPdf } from '../lib/pdf.js';
 import { isRtl, layoutText, sanitize, toVisual } from '../lib/text.js';
 import { makePdf, signatureDataUrl } from './helpers.js';
 
@@ -16,10 +16,35 @@ const fields = [
 ];
 
 async function loadFont() {
+  return embedTextFont(await PDFDocument.create());
+}
+
+/** The characters a string is actually drawn as, left to right on the page. */
+function drawnOrder(font, text) {
+  return font.embedder.font
+    .layout(text)
+    .glyphs.map((g) => String.fromCodePoint(...g.codePoints))
+    .join('');
+}
+
+test('Hebrew is drawn right to left, with numbers and Latin kept readable', async () => {
+  const font = await loadFont();
+  // Reading the drawn glyphs from the right edge must give back the original.
+  const reversed = (s) => [...s].reverse().join('');
+  for (const hebrew of ['שלום', 'דנה לוי', 'רחוב הרצל']) {
+    assert.equal(reversed(drawnOrder(font, toVisual(hebrew))), hebrew);
+  }
+  // Mixed text: Hebrew runs right to left, digits and Latin stay left to right.
+  assert.equal(drawnOrder(font, toVisual('רחוב הרצל 12, דירה 4')), '4 הריד ,12 לצרה בוחר');
+  assert.equal(drawnOrder(font, toVisual('טל (Tal) 123')), '123 (Tal) לט');
+  assert.equal(drawnOrder(font, toVisual('Dana 123')), 'Dana 123');
+  // A font left to its own devices flips Hebrew back; guard against a
+  // dependency update quietly undoing the fix.
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
-  return doc.embedFont(await readFile(new URL('../assets/DejaVuSans.ttf', import.meta.url)));
-}
+  const plain = await doc.embedFont(await readFile(new URL('../assets/DejaVuSans.ttf', import.meta.url)));
+  assert.equal(drawnOrder(plain, 'םולש'), 'שלום', 'fontkit still reorders on its own, so the override is needed');
+});
 
 test('inspectPdf accepts a PDF and rejects other files', async () => {
   assert.deepEqual(await inspectPdf(await makePdf({ pages: 3 })), { pageCount: 3 });

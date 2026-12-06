@@ -87,6 +87,7 @@ export function createApp({ store, mailer, verifyToken, config }) {
       await mailer.send({ to: owner, ...ownerMessage({ form, submission, pdf, lang: config.ownerLang }) });
       result.to.push(owner);
     } catch (err) {
+      console.warn('Owner notification failed', { form: form.id, to: owner, error: String(err?.message || err) });
       return { status: 'failed', at: Date.now(), error: String(err?.message || err).slice(0, 300) };
     }
     if (submission.sendCopy && submission.fillerEmail) {
@@ -94,6 +95,7 @@ export function createApp({ store, mailer, verifyToken, config }) {
         await mailer.send({ to: submission.fillerEmail, ...fillerMessage({ form, pdf, lang: submission.lang }) });
         result.to.push(submission.fillerEmail);
       } catch (err) {
+        console.warn('Filler copy failed', { form: form.id, error: String(err?.message || err) });
         result.copyError = String(err?.message || err).slice(0, 300);
       }
     }
