@@ -85,12 +85,24 @@ In the GitHub repository: **Settings → Pages → Source: GitHub Actions**.
 Every push to `main` then runs the tests, builds `web/` and publishes it
 (`.github/workflows/pages.yml`).
 
+## Run it on your computer
+
+No Firebase project is needed for this. You need Node.js 20 or newer and Java
+(for the Firebase emulators).
+
+```bash
+npm run setup   # once: installs everything
+npm run local   # starts the emulators and the site
+```
+
+Open http://localhost:5173 and sign in with `admin@visa-kal.co.il` /
+`local-admin-1234`. Everything works except email; signed PDFs can be
+downloaded from the page. Data is cleared when you stop it.
+
 ## Development
 
 ```bash
-npm install && npm --prefix functions install && npm --prefix web install
-
-npm run emulators   # Firebase emulators (needs Java)
+npm run emulators   # Firebase emulators only
 npm run dev         # site on http://localhost:5173, talking to the emulators
 
 npm test            # backend unit tests
@@ -98,8 +110,7 @@ npm run test:e2e    # full flow in a browser, on the emulators
 npm run video       # records e2e/out/create-template.webm, a walkthrough of creating a template
 ```
 
-In development, create the admin user in the Auth emulator (the end-to-end
-test shows how, in `e2e/run.mjs`). The end-to-end test needs Playwright:
+The end-to-end test and the video need Playwright:
 `npm i -D playwright && npx playwright install chromium`.
 
 ## Adding a field type

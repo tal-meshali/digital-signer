@@ -8,7 +8,9 @@
     "test": "npm --prefix functions test",
     "test:e2e": "SMTP_HOST=127.0.0.1 SMTP_PORT=2525 firebase emulators:exec --project demo-digital-signer \"node e2e/run.mjs\"",
     "deploy:backend": "firebase deploy --only functions,firestore:rules,storage",
-    "video": "SMTP_HOST=127.0.0.1 SMTP_PORT=2525 firebase emulators:exec --project demo-digital-signer \"node e2e/record-video.mjs\""
+    "video": "SMTP_HOST=127.0.0.1 SMTP_PORT=2525 firebase emulators:exec --project demo-digital-signer \"node e2e/record-video.mjs\"",
+    "setup": "npm install && npm --prefix functions install && npm --prefix web install",
+    "local": "firebase emulators:exec --project demo-digital-signer \"node scripts/local.mjs\""
   },
   "devDependencies": {
     "firebase-tools": "^15.38.1",
