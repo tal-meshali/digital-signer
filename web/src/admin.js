@@ -356,7 +356,7 @@ async function shareDialog(form, onChange) {
     },
     t.send,
   );
-  const notify = h('input.input', { type: 'email', id: 'notify-email', dir: 'ltr', placeholder: me.notifyTo, spellcheck: false, autocomplete: 'off' });
+  const notify = h('input.input', { type: 'text', inputMode: 'email', id: 'notify-email', dir: 'ltr', placeholder: 'name@example.com, other@example.com', spellcheck: false, autocomplete: 'off' });
   notify.value = form.notifyEmail || '';
   const active = h('input', { type: 'checkbox', checked: form.active });
 

@@ -64,7 +64,7 @@ test('full flow: upload, mark fields, fill, email, download', async (t) => {
   assert.equal((await PDFDocument.load(signed)).getPageCount(), 1);
 
   assert.equal(api.sent.length, 2);
-  assert.equal(api.sent[0].to, 'admin@visa-kal.co.il');
+  assert.deepEqual(api.sent[0].to, ['admin@visa-kal.co.il']);
   assert.equal(api.sent[0].subject, 'Signed: Lease');
   assert.match(api.sent[0].text, /Full name: דנה לוי/);
   assert.ok(api.sent[0].attachments[0].content.equals(signed));
@@ -80,13 +80,16 @@ test('full flow: upload, mark fields, fill, email, download', async (t) => {
   assert.equal((await api.call('GET', `/admin/forms/${id}/submissions/${done.data.id}/pdf`)).status, 401);
 });
 
-test('notification address can be set per document', async (t) => {
+test('a document can add recipients next to the main mailbox', async (t) => {
   const api = await startApi();
   t.after(api.close);
   const id = await createForm(api);
-  await api.call('PATCH', `/admin/forms/${id}`, { token: 'good', json: { notifyEmail: 'office@example.com' } });
+  const saved = await api.call('PATCH', `/admin/forms/${id}`, { token: 'good', json: { notifyEmail: 'office@example.com; Boss@Example.com' } });
+  assert.equal(saved.data.notifyEmail, 'office@example.com, Boss@Example.com');
   await api.call('POST', `/public/forms/${id}/submissions`, { json: { values: { name: 'A', sig: signatureDataUrl() } } });
-  assert.equal(api.sent[0].to, 'office@example.com');
+  assert.deepEqual(api.sent[0].to, ['admin@visa-kal.co.il', 'office@example.com', 'boss@example.com']);
+  const bad = await api.call('PATCH', `/admin/forms/${id}`, { token: 'good', json: { notifyEmail: 'not-an-address' } });
+  assert.equal(bad.data.code, 'bad_email');
 });
 
 test('a mail failure keeps the submission and can be retried', async (t) => {
