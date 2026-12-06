@@ -252,7 +252,7 @@ try {
   const api = `http://127.0.0.1:5001/demo-digital-signer/europe-west1/api`;
   assert.equal((await fetch(`${api}/admin/forms`)).status, 401);
   assert.equal((await fetch(`${api}/admin/forms`, { headers: { Authorization: `Bearer ${outsider.idToken}` } })).status, 403);
-  const rules = await fetch(`http://127.0.0.1:8080/v1/projects/demo-digital-signer/databases/(default)/documents/forms/${formId}`);
+  const rules = await fetch(`http://127.0.0.1:8085/v1/projects/demo-digital-signer/databases/(default)/documents/forms/${formId}`);
   assert.equal(rules.status, 403, 'the database is closed to direct access');
 
   // Turning the link off stops new signatures.

@@ -5,9 +5,9 @@
 // These values identify the project; they are not secrets and are safe to
 // commit. Access is enforced by the backend, not by hiding them.
 export const firebaseConfig = {
-  apiKey: 'REPLACE_ME',
-  authDomain: 'REPLACE_ME.firebaseapp.com',
-  projectId: 'REPLACE_ME',
+  apiKey: 'AIzaSyA_PzIuLY6KO5ZMTjLc-s-WHht6u_nxpj0',
+  authDomain: 'digital-signer-1593a.firebaseapp.com',
+  projectId: 'digital-signer-1593a',
 };
 
 // Region of the `api` Cloud Function. Keep in sync with functions/index.js.
