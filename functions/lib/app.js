@@ -6,6 +6,8 @@ import { fillerMessage, isEmail, linkMessage, ownerMessage, safeFileName } from 
 
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 const newId = (bytes) => randomBytes(bytes).toString('base64url');
+/** Split a list of addresses typed with commas, semicolons or spaces. */
+const parseEmails = (value) => String(value || '').split(/[\s,;]+/).filter(Boolean);
 
 class HttpError extends Error {
   constructor(status, message, extra) {
@@ -82,11 +84,13 @@ export function createApp({ store, mailer, verifyToken, config }) {
   async function deliver(form, submission, pdf) {
     if (!mailer.configured) return { status: 'not_configured', at: Date.now() };
     const result = { status: 'sent', at: Date.now(), to: [] };
-    const owner = form.notifyEmail || config.notifyTo || mailer.from;
+    // The main mailbox always gets a copy; a document can add more recipients.
+    const owners = [...new Set([config.notifyTo || mailer.from, ...parseEmails(form.notifyEmail)].map((e) => e.toLowerCase()))];
     try {
-      await mailer.send({ to: owner, ...ownerMessage({ form, submission, pdf, lang: config.ownerLang }) });
-      result.to.push(owner);
+      await mailer.send({ to: owners, ...ownerMessage({ form, submission, pdf, lang: config.ownerLang }) });
+      result.to.push(...owners);
     } catch (err) {
+      console.warn('Owner notification failed', { form: form.id, to: owners, error: String(err?.message || err) });
       return { status: 'failed', at: Date.now(), error: String(err?.message || err).slice(0, 300) };
     }
     if (submission.sendCopy && submission.fillerEmail) {
@@ -94,6 +98,7 @@ export function createApp({ store, mailer, verifyToken, config }) {
         await mailer.send({ to: submission.fillerEmail, ...fillerMessage({ form, pdf, lang: submission.lang }) });
         result.to.push(submission.fillerEmail);
       } catch (err) {
+        console.warn('Filler copy failed', { form: form.id, error: String(err?.message || err) });
         result.copyError = String(err?.message || err).slice(0, 300);
       }
     }
@@ -245,9 +250,9 @@ export function createApp({ store, mailer, verifyToken, config }) {
       }
     }
     if (body.notifyEmail !== undefined) {
-      const email = String(body.notifyEmail).trim();
-      if (email && !isEmail(email)) throw new HttpError(400, 'The notification email is not valid.', { code: 'bad_email' });
-      patch.notifyEmail = email;
+      const emails = parseEmails(body.notifyEmail);
+      if (emails.length > 5 || !emails.every(isEmail)) throw new HttpError(400, 'The notification email is not valid.', { code: 'bad_email' });
+      patch.notifyEmail = emails.join(', ');
     }
     if (body.active !== undefined) patch.active = Boolean(body.active);
     await store.updateForm(form.id, patch);

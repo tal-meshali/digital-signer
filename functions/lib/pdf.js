@@ -12,6 +12,23 @@ function loadFontBytes() {
   return fontBytesPromise;
 }
 
+/**
+ * Embed the text font so that glyphs are placed exactly in the order given.
+ *
+ * Text reaches the font already in visual order (see text.js). Left alone,
+ * fontkit detects Hebrew or Arabic and reverses the glyphs itself, which
+ * would flip right-to-left text a second time and print it backwards. Forcing
+ * its layout direction to left-to-right turns that off.
+ */
+export async function embedTextFont(pdf) {
+  pdf.registerFontkit(fontkit);
+  const font = await pdf.embedFont(await loadFontBytes(), { subset: true });
+  const inner = font.embedder.font;
+  const layout = inner.layout.bind(inner);
+  inner.layout = (text, features) => layout(text, features, undefined, undefined, 'ltr');
+  return font;
+}
+
 /** Check that an upload is a PDF we can work with. Returns its page count. */
 export async function inspectPdf(bytes) {
   if (bytes.length < 5 || bytes.subarray(0, 1024).indexOf('%PDF-') === -1) {
@@ -39,9 +56,8 @@ export async function inspectPdf(bytes) {
  */
 export async function fillPdf(originalBytes, fields, values, meta = {}) {
   const pdf = await PDFDocument.load(originalBytes, { updateMetadata: false });
-  pdf.registerFontkit(fontkit);
   let font;
-  const getFont = async () => (font ??= await pdf.embedFont(await loadFontBytes(), { subset: true }));
+  const getFont = async () => (font ??= await embedTextFont(pdf));
   const pages = pdf.getPages();
 
   for (const field of fields) {
