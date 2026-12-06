@@ -1,0 +1,9 @@
+rules_version = '2';
+// Files are read and written only by the `api` Cloud Function (Admin SDK).
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

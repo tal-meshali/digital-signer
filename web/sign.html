@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Sign document</title>
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body class="sign-page">
+    <header class="topbar">
+      <h1 id="doc-title" class="topbar-title"></h1>
+      <button id="lang" type="button" class="btn small"></button>
+    </header>
+    <div class="progress" aria-hidden="true"><div id="progress-fill"></div></div>
+    <main>
+      <div id="status" class="status" role="status"></div>
+      <div id="doc" class="doc"></div>
+    </main>
+    <footer id="action-bar" class="action-bar" hidden>
+      <span id="progress-text" class="progress-text" aria-live="polite"></span>
+      <button id="next" type="button" class="btn primary large"></button>
+    </footer>
+    <script type="module" src="./src/sign.js"></script>
+  </body>
+</html>
