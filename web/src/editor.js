@@ -9,7 +9,8 @@ const MIN_PT = 8; // smallest field edge, in PDF points
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const newId = () => `f${Math.random().toString(36).slice(2, 10)}`;
 
-export async function openEditor(root, { pdf, fields: initial, save, onStatus }) {
+export async function openEditor(root, { pdf, fields: initial, save, onStatus, t }) {
+  const typeName = (type) => t.types[type] || fieldTypes[type].name;
   let fields = initial.map((f) => ({ ...f }));
   let selectedId = null;
   let tool = null; // field type being placed, or null for "select"
@@ -18,9 +19,9 @@ export async function openEditor(root, { pdf, fields: initial, save, onStatus })
   let saveTimer = null;
   let destroyed = false;
 
-  const toolbar = h('div.toolbar', { role: 'toolbar', 'aria-label': 'Field tools' });
+  const toolbar = h('div.toolbar', { role: 'toolbar', 'aria-label': t.toolsLabel });
   const pagesEl = h('div.doc');
-  const panel = h('aside.panel', { 'aria-label': 'Field properties' });
+  const panel = h('aside.panel', { 'aria-label': t.panelLabel });
   root.replaceChildren(toolbar, h('div.editor-scroll', pagesEl), panel);
 
   const view = await renderPdf(pagesEl, pdf);
@@ -34,7 +35,7 @@ export async function openEditor(root, { pdf, fields: initial, save, onStatus })
 
   function changed() {
     dirty = true;
-    onStatus('Unsaved changes');
+    onStatus(t.unsaved);
     clearTimeout(saveTimer);
     saveTimer = setTimeout(flush, 800);
   }
@@ -44,13 +45,13 @@ export async function openEditor(root, { pdf, fields: initial, save, onStatus })
     if (!dirty || saving) return;
     saving = true;
     dirty = false;
-    onStatus('Saving…');
+    onStatus(t.saving);
     try {
       await save(fields);
-      if (!dirty) onStatus('All changes saved');
+      if (!dirty) onStatus(t.allSaved);
     } catch (err) {
       dirty = true;
-      onStatus(`Not saved: ${err.message}`);
+      onStatus(t.notSaved(err.message));
       if (!destroyed) saveTimer = setTimeout(flush, 5000);
     }
     saving = false;
@@ -79,10 +80,10 @@ export async function openEditor(root, { pdf, fields: initial, save, onStatus })
       '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m5 3 14 8-6 2-2 6z"/></svg>';
     setChildren(
       toolbar,
-      button(null, 'Select', pointer),
+      button(null, t.select, pointer),
       h('span.toolbar-sep'),
-      FIELD_TYPE_NAMES.map((type) => button(type, fieldTypes[type].name, fieldTypes[type].icon)),
-      h('span.toolbar-hint', tool ? 'Drag on the page to draw the field, or click to drop one.' : 'Pick a field type, then mark where it goes on the page.'),
+      FIELD_TYPE_NAMES.map((type) => button(type, typeName(type), fieldTypes[type].icon)),
+      h('span.toolbar-hint', tool ? t.hintDraw : t.hintPick),
     );
   }
 
@@ -111,7 +112,7 @@ export async function openEditor(root, { pdf, fields: initial, save, onStatus })
       height: `${field.h * 100}%`,
     });
     box.className = `efield efield-${field.type}${field.id === selectedId ? ' is-selected' : ''}${field.required ? '' : ' is-optional'}`;
-    box.setAttribute('aria-label', `${fieldTypes[field.type].name} field: ${field.label}`);
+    box.setAttribute('aria-label', t.fieldAria(typeName(field.type), field.label));
     box.replaceChildren();
     box.insertAdjacentHTML('afterbegin', fieldTypes[field.type].icon);
     if (field.type !== 'checkbox') box.append(h('span.efield-label', { dir: 'auto' }, field.label));
@@ -134,7 +135,7 @@ export async function openEditor(root, { pdf, fields: initial, save, onStatus })
 
   function addField(type, page, rect) {
     const count = fields.filter((f) => f.type === type).length;
-    const name = fieldTypes[type].name;
+    const name = typeName(type);
     const field = { id: newId(), type, page, ...rect, label: count ? `${name} ${count + 1}` : name, required: true };
     fields.push(field);
     paintBox(field);
@@ -305,7 +306,7 @@ export async function openEditor(root, { pdf, fields: initial, save, onStatus })
             },
           });
           item.insertAdjacentHTML('afterbegin', fieldTypes[f.type].icon);
-          item.append(h('span', { dir: 'auto' }, f.label || fieldTypes[f.type].name), h('span.field-page', `p. ${f.page + 1}`));
+          item.append(h('span', { dir: 'auto' }, f.label || typeName(f.type)), h('span.field-page', t.pageShort(f.page + 1)));
           return h('li', item);
         }),
     );
@@ -313,8 +314,8 @@ export async function openEditor(root, { pdf, fields: initial, save, onStatus })
     if (!field) {
       setChildren(
         panel,
-        h('h2', `Fields (${fields.length})`),
-        fields.length ? list : h('p.muted', 'No fields yet. Choose Signature or Text above and mark the spot on the page.'),
+        h('h2', t.fieldsHeading(fields.length)),
+        fields.length ? list : h('p.muted', t.noFields),
       );
       return;
     }
@@ -343,7 +344,7 @@ export async function openEditor(root, { pdf, fields: initial, save, onStatus })
           changed();
         },
       },
-      FIELD_TYPE_NAMES.map((t) => h('option', { value: t, selected: t === field.type }, fieldTypes[t].name)),
+      FIELD_TYPE_NAMES.map((name) => h('option', { value: name, selected: name === field.type }, typeName(name))),
     );
     const required = h('input', {
       type: 'checkbox',
@@ -356,18 +357,18 @@ export async function openEditor(root, { pdf, fields: initial, save, onStatus })
     });
     setChildren(
       panel,
-      h('h2', 'Selected field'),
-      h('label.label', { htmlFor: 'field-label' }, 'Label shown to the filler'),
+      h('h2', t.selectedField),
+      h('label.label', { htmlFor: 'field-label' }, t.fieldLabel),
       label,
-      h('label.label', { htmlFor: 'field-type' }, 'Type'),
+      h('label.label', { htmlFor: 'field-type' }, t.fieldType),
       type,
-      h('label.check', required, ' Required'),
+      h('label.check', required, ` ${t.required}`),
       h(
         'div.inline',
-        h('button.btn.small', { type: 'button', onclick: () => duplicate(field) }, 'Duplicate'),
-        h('button.btn.small.danger-outline', { type: 'button', onclick: () => removeField(field.id) }, 'Delete field'),
+        h('button.btn.small', { type: 'button', onclick: () => duplicate(field) }, t.duplicate),
+        h('button.btn.small.danger-outline', { type: 'button', onclick: () => removeField(field.id) }, t.deleteField),
       ),
-      h('h2', `All fields (${fields.length})`),
+      h('h2', t.allFieldsHeading(fields.length)),
       list,
     );
   }
@@ -376,7 +377,7 @@ export async function openEditor(root, { pdf, fields: initial, save, onStatus })
   fields.forEach(paintBox);
   renderToolbar();
   renderPanel();
-  onStatus(fields.length ? 'All changes saved' : '');
+  onStatus(fields.length ? t.allSaved : '');
 
   return {
     destroy() {

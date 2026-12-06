@@ -141,3 +141,15 @@ test('signing link email goes to the address given', async (t) => {
   const bad = await api.call('POST', `/admin/forms/${id}/send-link`, { token: 'good', json: { email: 'dana@example.com', url: 'https://evil.test/' } });
   assert.equal(bad.status, 400);
 });
+
+test('owner notification can be sent in Hebrew, and errors carry codes', async (t) => {
+  const api = await startApi({ ownerLang: 'he' });
+  t.after(api.close);
+  const id = await createForm(api);
+  await api.call('POST', `/public/forms/${id}/submissions`, { json: { values: { name: 'דנה', sig: signatureDataUrl() } } });
+  assert.equal(api.sent[0].subject, 'נחתם: Lease');
+  assert.match(api.sent[0].html, /dir="rtl"/);
+  assert.match(api.sent[0].text, /Full name: דנה/);
+  const bad = await api.call('POST', '/admin/forms?name=x', { token: 'good', body: Buffer.from('nope'), headers: pdfHeaders });
+  assert.equal(bad.data.code, 'not_pdf');
+});

@@ -28,6 +28,7 @@ function getApp() {
     config: {
       adminEmails: (process.env.ADMIN_EMAILS || 'admin@visa-kal.co.il').split(','),
       notifyTo: process.env.NOTIFY_TO || '',
+      ownerLang: process.env.MAIL_LANG === 'en' ? 'en' : 'he',
     },
   });
   return app;

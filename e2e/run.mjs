@@ -230,7 +230,7 @@ try {
   const [, toOwner, toFiller] = mails;
   assert.equal(toOwner.from.value[0].address, 'admin@visa-kal.co.il');
   assert.equal(toOwner.to.value[0].address, 'admin@visa-kal.co.il');
-  assert.equal(toOwner.subject, 'Signed: Service agreement');
+  assert.equal(toOwner.subject, 'נחתם: Service agreement');
   assert.match(toOwner.text, /Full name: דנה לוי \(Dana Levi\)/);
   assert.equal(toFiller.to.value[0].address, 'dana@example.com');
   const attachment = toOwner.attachments[0];

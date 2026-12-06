@@ -60,7 +60,7 @@ export async function makePdf({ pages = 1, rotation = 0 } = {}) {
 }
 
 /** Start the API on a random port with an in-memory store and a fake mailer. */
-export async function startApi({ mailConfigured = true, failMail = false } = {}) {
+export async function startApi({ mailConfigured = true, failMail = false, ownerLang = 'en' } = {}) {
   const sent = [];
   const mailer = {
     configured: mailConfigured,
@@ -83,7 +83,7 @@ export async function startApi({ mailConfigured = true, failMail = false } = {})
       if (!tokens[t]) throw new Error('bad token');
       return tokens[t];
     },
-    config: { adminEmails: ['admin@visa-kal.co.il'], notifyTo: '' },
+    config: { adminEmails: ['admin@visa-kal.co.il'], notifyTo: '', ownerLang },
   });
   // Cloud Functions parses bodies before our app runs; do the same here.
   const host = express();

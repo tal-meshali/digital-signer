@@ -1,4 +1,8 @@
 import { apiBase } from './config.js';
+import { getStrings, pickLanguage } from './i18n.js';
+
+// Known failures carry a `code`, shown in the reader's language.
+const errorText = (code) => getStrings(pickLanguage()).errors[code];
 
 export class ApiError extends Error {
   constructor(message, status, data) {
@@ -20,12 +24,12 @@ export async function api(method, path, { json, body, headers, getToken } = {}) 
   try {
     res = await fetch(apiBase + path, { method, headers: h, body: json !== undefined ? JSON.stringify(json) : body });
   } catch {
-    throw new ApiError('Could not reach the server. Check your connection and try again.', 0);
+    throw new ApiError(errorText('network'), 0);
   }
   const type = res.headers.get('content-type') || '';
   if (!res.ok) {
     const data = type.includes('json') ? await res.json().catch(() => ({})) : {};
-    throw new ApiError(data.error || `Request failed (${res.status}).`, res.status, data);
+    throw new ApiError(errorText(data.code) || data.error || errorText('server'), res.status, data);
   }
   if (res.status === 204) return null;
   return type.includes('json') ? res.json() : res.arrayBuffer();

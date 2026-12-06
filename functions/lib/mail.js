@@ -43,34 +43,52 @@ export function safeFileName(name) {
   return `${base || 'document'} - signed.pdf`;
 }
 
+const OWNER_TEXT = {
+  en: {
+    subject: (n) => `Signed: ${n}`,
+    intro: (n) => `"${n}" was filled in and signed.`,
+    when: 'When',
+    filler: 'Filler email',
+    ip: 'IP address',
+    unknown: 'unknown',
+    attached: 'The signed PDF is attached.',
+  },
+  he: {
+    subject: (n) => `נחתם: ${n}`,
+    intro: (n) => `המסמך "${n}" מולא ונחתם.`,
+    when: 'מועד',
+    filler: 'מייל הממלא',
+    ip: 'כתובת IP',
+    unknown: 'לא ידוע',
+    attached: 'ה-PDF החתום מצורף.',
+  },
+};
+
 /** Message for the document owner. */
-export function ownerMessage({ form, submission, pdf }) {
-  const when = new Date(submission.createdAt).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
-  const rows = submission.summary.filter((r) => r.type !== 'signature');
-  const text = [
-    `"${form.name}" was filled in and signed.`,
-    '',
-    `When: ${when}`,
-    submission.fillerEmail ? `Filler email: ${submission.fillerEmail}` : null,
-    `IP address: ${submission.audit.ip || 'unknown'}`,
-    '',
-    ...rows.map((r) => `${r.label}: ${r.value}`),
-    '',
-    'The signed PDF is attached.',
-  ].filter((l) => l !== null).join('\n');
-  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#1f2430">
-<p><strong>${esc(form.name)}</strong> was filled in and signed.</p>
-<table style="border-collapse:collapse;font-size:14px">
-<tr><td style="padding:2px 12px 2px 0;color:#667">When</td><td>${esc(when)}</td></tr>
-${submission.fillerEmail ? `<tr><td style="padding:2px 12px 2px 0;color:#667">Filler email</td><td>${esc(submission.fillerEmail)}</td></tr>` : ''}
-<tr><td style="padding:2px 12px 2px 0;color:#667">IP address</td><td>${esc(submission.audit.ip || 'unknown')}</td></tr>
-${rows.map((r) => `<tr><td style="padding:2px 12px 2px 0;color:#667">${esc(r.label)}</td><td dir="auto">${esc(r.value)}</td></tr>`).join('\n')}
-</table>
-<p>The signed PDF is attached.</p></div>`;
+export function ownerMessage({ form, submission, pdf, lang }) {
+  const t = OWNER_TEXT[lang] || OWNER_TEXT.en;
+  const dir = lang === 'he' ? 'rtl' : 'ltr';
+  const when = new Intl.DateTimeFormat(lang === 'he' ? 'he-IL' : 'en-GB', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Asia/Jerusalem',
+  }).format(new Date(submission.createdAt));
+  const rows = [
+    [t.when, when],
+    submission.fillerEmail ? [t.filler, submission.fillerEmail] : null,
+    [t.ip, submission.audit.ip || t.unknown],
+    ...submission.summary.filter((r) => r.type !== 'signature').map((r) => [r.label, r.value]),
+  ].filter(Boolean);
+  const cell = 'padding:2px 0;padding-inline-end:12px;color:#667;vertical-align:top';
   return {
-    subject: `Signed: ${form.name}`,
-    text,
-    html,
+    subject: t.subject(form.name),
+    text: [t.intro(form.name), '', ...rows.map(([k, v]) => `${k}: ${v}`), '', t.attached].join('\n'),
+    html: `<div dir="${dir}" style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#1f2430">
+<p>${esc(t.intro(form.name))}</p>
+<table style="border-collapse:collapse;font-size:14px">
+${rows.map(([k, v]) => `<tr><td style="${cell}">${esc(k)}</td><td dir="auto">${esc(v)}</td></tr>`).join('\n')}
+</table>
+<p>${esc(t.attached)}</p></div>`,
     replyTo: submission.fillerEmail || undefined,
     attachments: [{ filename: safeFileName(form.name), content: pdf, contentType: 'application/pdf' }],
   };

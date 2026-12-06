@@ -15,7 +15,7 @@ function loadFontBytes() {
 /** Check that an upload is a PDF we can work with. Returns its page count. */
 export async function inspectPdf(bytes) {
   if (bytes.length < 5 || bytes.subarray(0, 1024).indexOf('%PDF-') === -1) {
-    throw new Error('This file is not a PDF.');
+    throw Object.assign(new Error('This file is not a PDF.'), { code: 'not_pdf' });
   }
   let pageCount;
   try {
@@ -24,12 +24,12 @@ export async function inspectPdf(bytes) {
     pdf.getPages().forEach((p) => p.getCropBox());
   } catch (err) {
     if (/encrypted/i.test(String(err?.message))) {
-      throw new Error('This PDF is password-protected. Remove the protection and upload it again.');
+      throw Object.assign(new Error('This PDF is password-protected. Remove the protection and upload it again.'), { code: 'pdf_protected' });
     }
-    throw new Error('This PDF could not be read. It may be damaged.');
+    throw Object.assign(new Error('This PDF could not be read. It may be damaged.'), { code: 'pdf_damaged' });
   }
-  if (pageCount < 1) throw new Error('This PDF has no pages.');
-  if (pageCount > MAX_PAGES) throw new Error(`This PDF has more than ${MAX_PAGES} pages.`);
+  if (pageCount < 1) throw Object.assign(new Error('This PDF has no pages.'), { code: 'pdf_damaged' });
+  if (pageCount > MAX_PAGES) throw Object.assign(new Error(`This PDF has more than ${MAX_PAGES} pages.`), { code: 'pdf_too_many_pages' });
   return { pageCount };
 }
 

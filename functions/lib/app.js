@@ -40,7 +40,7 @@ function clientIp(req) {
  *   store       see store.js
  *   mailer      see mail.js
  *   verifyToken async (idToken) -> { email, email_verified }
- *   config      { adminEmails: string[], notifyTo: string }
+ *   config      { adminEmails: string[], notifyTo: string, ownerLang: 'he' | 'en' }
  */
 export function createApp({ store, mailer, verifyToken, config }) {
   const app = express();
@@ -74,7 +74,7 @@ export function createApp({ store, mailer, verifyToken, config }) {
 
   async function loadForm(id) {
     const form = /^[A-Za-z0-9_-]{20,64}$/.test(id) ? await store.getForm(id) : null;
-    if (!form) throw new HttpError(404, 'Document not found.');
+    if (!form) throw new HttpError(404, 'Document not found.', { code: 'not_found' });
     return form;
   }
 
@@ -84,7 +84,7 @@ export function createApp({ store, mailer, verifyToken, config }) {
     const result = { status: 'sent', at: Date.now(), to: [] };
     const owner = form.notifyEmail || config.notifyTo || mailer.from;
     try {
-      await mailer.send({ to: owner, ...ownerMessage({ form, submission, pdf }) });
+      await mailer.send({ to: owner, ...ownerMessage({ form, submission, pdf, lang: config.ownerLang }) });
       result.to.push(owner);
     } catch (err) {
       return { status: 'failed', at: Date.now(), error: String(err?.message || err).slice(0, 300) };
@@ -115,7 +115,7 @@ export function createApp({ store, mailer, verifyToken, config }) {
 
   app.post('/public/forms/:id/submissions', wrap(async (req, res) => {
     const ip = clientIp(req);
-    if (!allowSubmission(ip)) throw new HttpError(429, 'Too many submissions. Please try again in a few minutes.');
+    if (!allowSubmission(ip)) throw new HttpError(429, 'Too many submissions. Please try again in a few minutes.', { code: 'rate_limited' });
     const form = await loadActiveForm(req.params.id);
     if (!form.fields.length) throw new HttpError(409, 'This document has no fields to fill yet.');
     const body = req.body && typeof req.body === 'object' ? req.body : {};
@@ -127,7 +127,7 @@ export function createApp({ store, mailer, verifyToken, config }) {
       throw new HttpError(400, err.message, { fieldId: err.fieldId });
     }
     const fillerEmail = typeof body.fillerEmail === 'string' ? body.fillerEmail.trim() : '';
-    if (fillerEmail && !isEmail(fillerEmail)) throw new HttpError(400, 'The email address is not valid.');
+    if (fillerEmail && !isEmail(fillerEmail)) throw new HttpError(400, 'The email address is not valid.', { code: 'bad_email' });
 
     const pdf = await fillPdf(await store.getFormPdf(form.id), form.fields, checked.values, { title: form.name });
     const sid = newId(12);
@@ -165,7 +165,7 @@ export function createApp({ store, mailer, verifyToken, config }) {
     try {
       claims = await verifyToken(token);
     } catch {
-      throw new HttpError(401, 'Your session has expired. Sign in again.');
+      throw new HttpError(401, 'Your session has expired. Sign in again.', { code: 'session_expired' });
     }
     const email = String(claims.email || '').toLowerCase();
     if (!email || !adminEmails.has(email)) {
@@ -199,12 +199,12 @@ export function createApp({ store, mailer, verifyToken, config }) {
   admin.post('/forms', wrap(async (req, res) => {
     const bytes = req.rawBody;
     if (!Buffer.isBuffer(bytes) || !bytes.length) throw new HttpError(400, 'No file was uploaded.');
-    if (bytes.length > MAX_UPLOAD_BYTES) throw new HttpError(413, 'The file is larger than 20 MB.');
+    if (bytes.length > MAX_UPLOAD_BYTES) throw new HttpError(413, 'The file is larger than 20 MB.', { code: 'too_large' });
     let info;
     try {
       info = await inspectPdf(bytes);
     } catch (err) {
-      throw new HttpError(400, err.message);
+      throw new HttpError(400, err.message, { code: err.code });
     }
     const name = String(req.query.name || 'Untitled document').replace(/\.pdf$/i, '').trim().slice(0, 120) || 'Untitled document';
     const id = newId(24);
@@ -246,7 +246,7 @@ export function createApp({ store, mailer, verifyToken, config }) {
     }
     if (body.notifyEmail !== undefined) {
       const email = String(body.notifyEmail).trim();
-      if (email && !isEmail(email)) throw new HttpError(400, 'The notification email is not valid.');
+      if (email && !isEmail(email)) throw new HttpError(400, 'The notification email is not valid.', { code: 'bad_email' });
       patch.notifyEmail = email;
     }
     if (body.active !== undefined) patch.active = Boolean(body.active);
@@ -264,7 +264,7 @@ export function createApp({ store, mailer, verifyToken, config }) {
     const form = await loadForm(req.params.id);
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const to = String(body.email || '').trim();
-    if (!isEmail(to)) throw new HttpError(400, 'The email address is not valid.');
+    if (!isEmail(to)) throw new HttpError(400, 'The email address is not valid.', { code: 'bad_email' });
     let url;
     try {
       url = new URL(String(body.url));
@@ -272,11 +272,11 @@ export function createApp({ store, mailer, verifyToken, config }) {
       throw new HttpError(400, 'Invalid link.');
     }
     if (!/^https?:$/.test(url.protocol) || !url.href.includes(form.id)) throw new HttpError(400, 'Invalid link.');
-    if (!mailer.configured) throw new HttpError(503, 'Email is not set up yet. Copy the link and send it yourself.');
+    if (!mailer.configured) throw new HttpError(503, 'Email is not set up yet. Copy the link and send it yourself.', { code: 'mail_not_configured' });
     try {
       await mailer.send({ to, ...linkMessage({ form, url: url.href, lang: body.lang === 'he' ? 'he' : 'en', note: body.note }) });
     } catch (err) {
-      throw new HttpError(502, `The email could not be sent: ${String(err?.message || err).slice(0, 200)}`);
+      throw new HttpError(502, `The email could not be sent: ${String(err?.message || err).slice(0, 200)}`, { code: 'mail_failed' });
     }
     res.json({ ok: true });
   }));
@@ -292,7 +292,7 @@ export function createApp({ store, mailer, verifyToken, config }) {
     const form = await loadForm(req.params.id);
     const submission = await store.getSubmission(form.id, req.params.sid);
     if (!submission) throw new HttpError(404, 'Submission not found.');
-    if (!mailer.configured) throw new HttpError(503, 'Email is not set up yet.');
+    if (!mailer.configured) throw new HttpError(503, 'Email is not set up yet.', { code: 'mail_not_configured' });
     const pdf = await store.getSubmissionPdf(form.id, submission.id);
     const email = await deliver(form, submission, pdf);
     await store.updateSubmission(form.id, submission.id, { email });

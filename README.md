@@ -15,11 +15,16 @@ get the filled document back as a PDF by email.
    can be used by any number of people; each one produces a separate signed
    copy.
 3. The **filler** opens the link on any device, taps each field to type or
-   draw, and presses *Sign and send*. The page is available in English and
-   Hebrew.
+   draw, and presses *Sign and send*.
 4. The backend stamps the answers into the PDF, stores it, and **emails** it
    from `admin@visa-kal.co.il` to the document owner, plus a copy to the
    filler if they asked for one.
+
+The whole site, admin and filler side, is available in **Hebrew and English**
+(right-to-left in Hebrew). It follows the browser language and has a switch in
+the top bar. Emails follow suit: the invitation uses the language picked when
+sending it, the filler's copy uses the language they signed in, and the
+owner's notification uses `MAIL_LANG` (Hebrew by default).
 
 ## Layout
 
@@ -90,6 +95,7 @@ npm run dev         # site on http://localhost:5173, talking to the emulators
 
 npm test            # backend unit tests
 npm run test:e2e    # full flow in a browser, on the emulators
+npm run video       # records e2e/out/create-template.webm, a walkthrough of creating a template
 ```
 
 In development, create the admin user in the Auth emulator (the end-to-end

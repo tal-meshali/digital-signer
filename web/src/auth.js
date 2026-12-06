@@ -30,13 +30,14 @@ export async function refreshUser() {
   await auth.currentUser.getIdToken(true);
 }
 
-export function authErrorMessage(err) {
+/** `t` is the `authErrors` block of the admin strings. */
+export function authErrorMessage(err, t) {
   const code = err?.code || '';
-  if (/invalid-credential|wrong-password|user-not-found|invalid-email/.test(code)) return 'The email or password is not correct.';
-  if (/too-many-requests/.test(code)) return 'Too many attempts. Wait a few minutes and try again.';
+  if (/invalid-credential|wrong-password|user-not-found|invalid-email/.test(code)) return t.credentials;
+  if (/too-many-requests/.test(code)) return t.tooMany;
   if (/popup-closed|cancelled-popup/.test(code)) return '';
-  if (/popup-blocked/.test(code)) return 'The sign-in window was blocked. Allow pop-ups for this site.';
-  if (/unauthorized-domain/.test(code)) return 'This site address is not authorised in Firebase Authentication settings.';
-  if (/network-request-failed/.test(code)) return 'Could not reach the sign-in service. Check your connection.';
-  return 'Sign-in failed. Please try again.';
+  if (/popup-blocked/.test(code)) return t.popupBlocked;
+  if (/unauthorized-domain/.test(code)) return t.domain;
+  if (/network-request-failed/.test(code)) return t.network;
+  return t.other;
 }

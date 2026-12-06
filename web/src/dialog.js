@@ -43,6 +43,6 @@ export function openDialog({ title, content, primary, cancel, extra = [], danger
   });
 }
 
-export function confirmDialog({ title, message, primary, cancel = 'Cancel', danger = false }) {
+export function confirmDialog({ title, message, primary, cancel, danger = false }) {
   return openDialog({ title, content: h('p', message), primary, cancel, danger });
 }
