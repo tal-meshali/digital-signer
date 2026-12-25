@@ -152,6 +152,20 @@ try {
   await admin.locator('.efield').first().waitFor();
   assert.equal(await admin.locator('.efield').count(), 7);
 
+  // Phone-sized editor: tapping a field offers a delete button right on it.
+  await admin.setViewportSize({ width: 390, height: 800 });
+  const spare = admin.locator('.efield', { hasText: 'Notes' });
+  await spare.scrollIntoViewIfNeeded();
+  assert.equal(await admin.locator('.efield-actions').count(), 0);
+  await spare.click();
+  const deleteOnField = admin.locator('.efield-actions').getByRole('button', { name: 'Delete field' });
+  await deleteOnField.waitFor();
+  await admin.screenshot({ path: `${OUT}02b-editor-phone-delete.png` });
+  await deleteOnField.click();
+  assert.equal(await admin.locator('.efield').count(), 6);
+  await admin.getByText('All changes saved').waitFor();
+  await admin.setViewportSize({ width: 1360, height: 900 });
+
   // Share
   await admin.getByRole('button', { name: 'Share' }).click();
   const link = await admin.getByLabel('Signing link').inputValue();
@@ -191,7 +205,14 @@ try {
   await filler.getByRole('button', { name: 'לשדה הבא' }).click();
   await dialog.getByRole('heading', { name: 'Address' }).waitFor();
   await typeInto('רחוב הרצל 12, דירה 4\nתל אביב 6100000');
-  await filler.getByRole('button', { name: /I accept the terms/ }).tap();
+  // An unticked checkbox is a valid answer: it is not marked as required,
+  // is not counted as missing, and the document can be sent without it.
+  const terms = filler.getByRole('button', { name: /I accept the terms/ });
+  assert.equal(await terms.evaluate((el) => el.classList.contains('is-required')), false);
+  await terms.tap();
+  assert.equal(await terms.getAttribute('aria-pressed'), 'true');
+  await terms.tap();
+  assert.equal(await terms.getAttribute('aria-pressed'), 'false');
   await filler.getByRole('button', { name: 'לשדה הבא' }).click();
   await dialog.getByRole('heading', { name: 'Date' }).waitFor();
   await dialog.locator('.input').fill('2026-12-06');

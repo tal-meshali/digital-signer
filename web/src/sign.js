@@ -47,7 +47,9 @@ function showStatus(message, { retry = false, spinner = false } = {}) {
 
 const labelOf = (field) => field.label || t.typeLabels[field.type] || field.type;
 const isFilled = (field) => fieldTypes[field.type].isFilled(values[field.id]);
-const requiredFields = () => fields.filter((f) => f.required);
+// Fields the filler has to fill before sending.
+const isRequired = (field) => field.required && !fieldTypes[field.type].validWhenEmpty;
+const requiredFields = () => fields.filter(isRequired);
 const nextUnfilled = (after) => {
   const pending = requiredFields().filter((f) => !isFilled(f));
   if (!pending.length) return null;
@@ -61,14 +63,14 @@ function paintField(field) {
   const filled = isFilled(field);
   box.replaceChildren();
   box.classList.toggle('is-filled', filled);
-  box.classList.toggle('is-required', field.required);
+  box.classList.toggle('is-required', isRequired(field));
   if (filled) {
     type.renderValue(box, values[field.id]);
   } else if (field.type !== 'checkbox') {
     box.insertAdjacentHTML('beforeend', type.icon);
     box.append(h('span.placeholder', labelOf(field)));
   }
-  const state = filled ? t.filled : `${t.empty}, ${field.required ? t.required : t.optional}`;
+  const state = filled ? t.filled : `${t.empty}, ${isRequired(field) ? t.required : t.optional}`;
   box.setAttribute('aria-label', t.fieldAria(labelOf(field), state));
   if (field.type === 'checkbox') box.setAttribute('aria-pressed', String(filled));
 }

@@ -96,6 +96,22 @@ export async function openEditor(root, { pdf, fields: initial, save, onStatus, t
   // ------------------------------------------------------------- fields
 
   const selected = () => fields.find((f) => f.id === selectedId) || null;
+  const isRequired = (field) => field.required && !fieldTypes[field.type].validWhenEmpty;
+
+  const trash =
+    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
+
+  // Delete button attached to the selected field. Shown on phones and touch
+  // screens (see .efield-actions in styles.css), where the side panel is far
+  // below the page and there is no Delete key.
+  function actionBar(field) {
+    const side = field.y < 0.08 ? 'below' : 'above';
+    const align = field.x + field.w / 2 > 0.5 ? 'right' : 'left';
+    const del = h('button.efield-action', { type: 'button', onclick: () => removeField(field.id) });
+    del.insertAdjacentHTML('afterbegin', trash);
+    del.append(h('span', t.deleteField));
+    return h(`div.efield-actions.is-${side}.is-${align}`, del);
+  }
 
   function paintBox(field) {
     let box = boxes.get(field.id);
@@ -111,13 +127,14 @@ export async function openEditor(root, { pdf, fields: initial, save, onStatus, t
       width: `${field.w * 100}%`,
       height: `${field.h * 100}%`,
     });
-    box.className = `efield efield-${field.type}${field.id === selectedId ? ' is-selected' : ''}${field.required ? '' : ' is-optional'}`;
+    box.className = `efield efield-${field.type}${field.id === selectedId ? ' is-selected' : ''}${isRequired(field) ? '' : ' is-optional'}`;
     box.setAttribute('aria-label', t.fieldAria(typeName(field.type), field.label));
     box.replaceChildren();
     box.insertAdjacentHTML('afterbegin', fieldTypes[field.type].icon);
     if (field.type !== 'checkbox') box.append(h('span.efield-label', { dir: 'auto' }, field.label));
     if (field.id === selectedId) {
       for (const corner of ['nw', 'ne', 'sw', 'se']) box.append(h(`span.handle.handle-${corner}`, { dataset: { corner } }));
+      box.append(actionBar(field));
     }
   }
 
@@ -171,6 +188,9 @@ export async function openEditor(root, { pdf, fields: initial, save, onStatus, t
     const layer = page.layer;
     layer.addEventListener('pointerdown', (e) => {
       if (e.button > 0) return;
+      // Leave taps on the field's own buttons alone: starting a drag here
+      // would repaint the field and swallow the click.
+      if (e.target.closest('.efield-actions')) return;
       const rect = layer.getBoundingClientRect();
       const pos = (ev) => ({
         x: clamp((ev.clientX - rect.left) / rect.width, 0, 1),
@@ -362,7 +382,8 @@ export async function openEditor(root, { pdf, fields: initial, save, onStatus, t
       label,
       h('label.label', { htmlFor: 'field-type' }, t.fieldType),
       type,
-      h('label.check', required, ` ${t.required}`),
+      // "Required" means nothing for a type whose empty state is an answer.
+      fieldTypes[field.type].validWhenEmpty ? null : h('label.check', required, ` ${t.required}`),
       h(
         'div.inline',
         h('button.btn.small', { type: 'button', onclick: () => duplicate(field) }, t.duplicate),
