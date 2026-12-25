@@ -67,7 +67,13 @@ test('submissions are validated against the field list', () => {
   assert.deepEqual(summary.map((s) => s.value), ['[signed]', 'Dana Levi', 'yes']);
 
   assert.throws(() => validateSubmission(fields, { ...good, name: '   ' }), /Full name.*required/);
-  assert.throws(() => validateSubmission(fields, { ...good, agree: false }), /I agree.*required/);
+  // An unticked checkbox is a valid "no", even on a required field.
+  for (const agree of [false, undefined, null]) {
+    const unticked = validateSubmission(fields, { ...good, agree });
+    assert.equal(unticked.values.get('agree'), false);
+    assert.deepEqual(unticked.summary.find((s) => s.label === 'I agree'), { label: 'I agree', type: 'checkbox', value: 'no' });
+  }
+  assert.throws(() => validateSubmission(fields, { ...good, agree: 'yes' }), /I agree.*invalid checkbox/);
   assert.throws(() => validateSubmission(fields, { ...good, sig: 'data:image/png;base64,AAAA' }), /signature/);
   assert.throws(() => validateSubmission(fields, { ...good, sig: 'javascript:alert(1)' }), /signature/);
   assert.throws(() => validateSubmission(fields, { ...good, date: '2026-02-31' }), /date/);

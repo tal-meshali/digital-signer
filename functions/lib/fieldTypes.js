@@ -8,6 +8,8 @@
 //   `value` is what gets drawn; `summary` is the plain-text version kept in
 //   the submission record and the notification email (null to omit).
 // draw(ctx, value) -> draws onto ctx.page inside ctx.frame
+// emptyValue (optional) -> the value an untouched field stands for. A type
+//   that has one is never "missing", even when the field is required.
 
 import { degrees, rgb } from 'pdf-lib';
 import { drawTextInFrame } from './text.js';
@@ -72,6 +74,8 @@ export const fieldTypes = {
   },
 
   checkbox: {
+    // An unticked box is an answer ("no"), not a missing value.
+    emptyValue: false,
     validate(value) {
       if (typeof value !== 'boolean') return { ok: false, error: 'invalid checkbox' };
       return { ok: true, value, summary: value ? 'yes' : 'no' };
@@ -141,8 +145,13 @@ export function validateSubmission(fields, submitted) {
   const values = new Map();
   const summary = [];
   for (const field of fields) {
-    const raw = input[field.id];
-    const empty = isEmpty(raw) || (typeof raw === 'string' && raw.trim() === '');
+    const type = fieldTypes[field.type];
+    let raw = input[field.id];
+    let empty = isEmpty(raw) || (typeof raw === 'string' && raw.trim() === '');
+    if (empty && type.emptyValue !== undefined) {
+      raw = type.emptyValue;
+      empty = false;
+    }
     if (empty) {
       if (field.required) {
         const err = new Error(`"${field.label || field.type}" is required`);
@@ -151,7 +160,7 @@ export function validateSubmission(fields, submitted) {
       }
       continue;
     }
-    const result = fieldTypes[field.type].validate(raw, field);
+    const result = type.validate(raw, field);
     if (!result.ok) {
       const err = new Error(`${field.label || field.type}: ${result.error}`);
       err.fieldId = field.id;
